@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR Ticketing System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        
+        /* Custom scrollbar for table */
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Modal animation */
+        .modal-enter { animation: modalFadeIn 0.3s ease-out forwards; }
+        .modal-leave { animation: modalFadeOut 0.2s ease-in forwards; }
+        
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95) translateY(-10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes modalFadeOut {
+            from { opacity: 1; transform: scale(1) translateY(0); }
+            to { opacity: 0; transform: scale(0.95) translateY(-10px); }
+        }
+
+        /* Toast animation */
+        .toast-enter { animation: slideInRight 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .toast-leave { animation: fadeOutRight 0.4s ease-in forwards; }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Navigation Bar -->
+    <nav class="bg-indigo-600 text-white shadow-md flex-none">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <i class="fa-solid fa-users-gear text-2xl mr-3"></i>
+                    <span class="font-bold text-xl tracking-tight">HR Connect</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="user-status" class="text-sm font-medium bg-indigo-700 px-3 py-1 rounded-full text-indigo-100 flex items-center">
+                        <i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Connecting...
+                    </span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto">
+            
+            <!-- Header Section -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">Open HR Tickets</h1>
+                    <p class="text-sm text-gray-500 mt-1">Manage and respond to employee requests.</p>
+                </div>
+                <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-5 rounded-lg shadow-sm transition-colors duration-200 flex items-center">
+                    <i class="fa-solid fa-plus mr-2"></i> Create New Ticket
+                </button>
+            </div>
+
+            <!-- Tickets Table Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Ticket ID</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Requester</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Project</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Details</th>
+                                <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</th>
+                                <th scope="col" class="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tickets-table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Loading State -->
+                            <tr>
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                    <i class="fa-solid fa-spinner fa-spin text-indigo-500 text-2xl mb-2"></i>
+                                    <p>Loading tickets...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Ticket Modal Backdrop -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-gray-900 bg-opacity-50 backdrop-blur-sm hidden items-center justify-center z-40 px-4">
+        <!-- Modal Content -->
+        <div id="ticket-modal" class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform opacity-0 scale-95 transition-all duration-300 z-50">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+                <h3 class="text-lg font-bold text-gray-900">Submit HR Request</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="create-ticket-form" class="p-6">
+                <div class="space-y-4">
+                    <!-- Name Field -->
+                    <div>
+                        <label for="requester-name" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="requester-name" required placeholder="Jane Doe"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+
+                    <!-- Email Field -->
+                    <div>
+                        <label for="requester-email" class="block text-sm font-medium text-gray-700 mb-1">Your Email Address</label>
+                        <input type="email" id="requester-email" required placeholder="jane.doe@example.com"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+
+                    <!-- Project Dropdown -->
+                    <div>
+                        <label for="project" class="block text-sm font-medium text-gray-700 mb-1">Project</label>
+                        <select id="project" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white transition-shadow">
+                            <option value="" disabled selected>Select a project...</option>
+                            <option value="CSG">CSG</option>
+                            <option value="Programme Board">Programme Board</option>
+                            <option value="Faculty Funding">Faculty Funding</option>
+                            <option value="Grassroots Funding">Grassroots Funding</option>
+                            <option value="General Enquiry">General Enquiry</option>
+                            <option value="Other (detail below)">Other (detail below)</option>
+                        </select>
+                    </div>
+
+                    <!-- Comment Field -->
+                    <div>
+                        <label for="query-comment" class="block text-sm font-medium text-gray-700 mb-1">Specific Details</label>
+                        <textarea id="query-comment" rows="4" required placeholder="Please provide details about your request..."
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none transition-shadow"></textarea>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" id="submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-lg hover:bg-indigo-700 focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors flex items-center">
+                        <span>Submit Ticket</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Container for Notifications -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-3 pointer-events-none">
+        <!-- Toasts will be injected here dynamically -->
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Environment setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : '1:617635598127:web:3ac4e44eb001f4e4585bda';
+        let app, db, auth;
+        let currentUser = null;
+
+        try {
+            const firebaseConfig = typeof __firebase_config !== 'undefined' 
+                ? JSON.parse(__firebase_config) 
+                : { 
+                    apiKey: "AIzaSyBMU9NLdMl0NTWa3_hmEFGGwnWAbIdgAfo",
+                    authDomain: "hr-ticketing-e3ae0.firebaseapp.com",
+                    projectId: "hr-ticketing-e3ae0",
+                    storageBucket: "hr-ticketing-e3ae0.firebasestorage.app",
+                    messagingSenderId: "617635598127",
+                    appId: "1:617635598127:web:3ac4e44eb001f4e4585bda",
+                    measurementId: "G-3PJ664PYP3"
+                };
+            
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            initAuth();
+        } catch (error) {
+            console.error("Firebase initialization failed:", error);
+            showToast("System Error", "Failed to connect to database.", "error");
+        }
+
+        async function initAuth() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('user-status').innerHTML = '<i class="fa-solid fa-check-circle mr-2"></i> System Online';
+                        document.getElementById('user-status').classList.replace('bg-indigo-700', 'bg-emerald-600');
+                        document.getElementById('user-status').classList.replace('text-indigo-100', 'text-white');
+                        loadTickets();
+                    } else {
+                        currentUser = null;
+                    }
+                });
+            } catch (error) {
+                console.error("Auth error:", error);
+                showToast("Auth Error", "Could not authenticate user.", "error");
+            }
+        }
+
+        function loadTickets() {
+            if (!currentUser) return;
+
+            // RULE 1: Strict Paths - Using public/data/tickets so everyone sees the same HR queue
+            const ticketsRef = collection(db, 'artifacts', appId, 'public', 'data', 'tickets');
+            
+            // RULE 2: No Complex Queries - Fetching all, filtering in memory
+            onSnapshot(ticketsRef, (snapshot) => {
+                const allTickets = [];
+                snapshot.forEach((doc) => {
+                    allTickets.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Filter for 'Open' tickets and sort by date descending (newest first)
+                const openTickets = allTickets
+                    .filter(ticket => ticket.status === 'Open')
+                    .sort((a, b) => b.createdAt - a.createdAt);
+
+                renderTickets(openTickets);
+            }, (error) => {
+                console.error("Error fetching tickets:", error);
+                showToast("Data Error", "Failed to load tickets.", "error");
+            });
+        }
+
+        function renderTickets(tickets) {
+            const tbody = document.getElementById('tickets-table-body');
+            tbody.innerHTML = '';
+
+            if (tickets.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-gray-500 bg-gray-50">
+                            <div class="flex flex-col items-center justify-center">
+                                <div class="bg-white p-4 rounded-full shadow-sm mb-3 border border-gray-100">
+                                    <i class="fa-solid fa-inbox text-gray-400 text-3xl"></i>
+                                </div>
+                                <p class="text-gray-600 font-medium">No open tickets found.</p>
+                                <p class="text-sm mt-1">You're all caught up! Create a new ticket if needed.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tickets.forEach(ticket => {
+                const date = new Date(ticket.createdAt).toLocaleDateString('en-GB', { 
+                    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' 
+                });
+                
+                // Truncate comment for preview
+                const truncatedComment = ticket.comment.length > 60 
+                    ? ticket.comment.substring(0, 60) + '...' 
+                    : ticket.comment;
+
+                // Generate a display ID (shortened)
+                const displayId = ticket.id.substring(0, 6).toUpperCase();
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors duration-150 group';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
+                            #${displayId}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs mr-3">
+                                ${ticket.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">${escapeHtml(ticket.name)}</div>
+                                <div class="text-sm text-gray-500"><a href="mailto:${escapeHtml(ticket.email)}" class="hover:text-indigo-600">${escapeHtml(ticket.email)}</a></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            ${escapeHtml(ticket.project || ticket.queryType || 'N/A')}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-sm text-gray-900 max-w-xs break-words" title="${escapeHtml(ticket.comment)}">
+                            ${escapeHtml(truncatedComment)}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        ${date}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button onclick="window.resolveTicket('${ticket.id}')" class="text-emerald-600 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-md transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
+                            <i class="fa-solid fa-check mr-1"></i> Resolve
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('create-ticket-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) {
+                showToast("Error", "You must be connected to submit a ticket.", "error");
+                return;
+            }
+
+            const submitBtn = document.getElementById('submit-btn');
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Submitting...';
+            submitBtn.disabled = true;
+
+            const name = document.getElementById('requester-name').value.trim();
+            const email = document.getElementById('requester-email').value.trim();
+            const project = document.getElementById('project').value;
+            const comment = document.getElementById('query-comment').value.trim();
+
+            const newTicket = {
+                name,
+                email,
+                project,
+                comment,
+                status: 'Open',
+                createdAt: Date.now(),
+                createdBy: currentUser.uid
+            };
+
+            try {
+                // Save to Firestore
+                const ticketsRef = collection(db, 'artifacts', appId, 'public', 'data', 'tickets');
+                const docRef = await addDoc(ticketsRef, newTicket);
+                
+                // Close modal and reset form
+                closeModal();
+                document.getElementById('create-ticket-form').reset();
+                
+                // Show success message
+                showToast("Ticket Created", `Ticket #${docRef.id.substring(0,6).toUpperCase()} has been added.`, "success");
+                
+                // Trigger Simulated Email Notification
+                sendMockEmailNotification(newTicket, docRef.id);
+
+            } catch (error) {
+                console.error("Error creating ticket:", error);
+                showToast("Submission Error", "Failed to create ticket. Please try again.", "error");
+            } finally {
+                submitBtn.innerHTML = originalBtnText;
+                submitBtn.disabled = false;
+            }
+        });
+
+        function sendMockEmailNotification(ticketData, ticketId) {
+            /* PRODUCTION NOTE: 
+               To actually send real emails, you should not do it directly from frontend Javascript.
+               Instead, use a Firebase Extension like "Trigger Email" (which uses Firestore).
+               You would write a document to a 'mail' collection here, and the extension sends it.
+               Example:
+               addDoc(collection(db, 'mail'), {
+                   to: 'g.dash@ucl.ac.uk',
+                   message: {
+                       subject: `New HR Ticket: ${ticketData.queryType}`,
+                       html: `<p>New ticket from ${ticketData.name}</p>`
+                   }
+               });
+               For this demo, we simulate the action visually.
+            */
+            
+            setTimeout(() => {
+                const shortId = ticketId.substring(0, 6).toUpperCase();
+                
+                // Create a special email notification toast
+                const toast = document.createElement('div');
+                toast.className = `toast-enter pointer-events-auto w-96 bg-white border-l-4 border-blue-500 shadow-xl rounded-lg p-4 flex items-start space-x-4 border border-gray-100`;
+                
+                toast.innerHTML = `
+                    <div class="flex-shrink-0 bg-blue-100 rounded-full p-2">
+                        <i class="fa-solid fa-paper-plane text-blue-600 text-lg"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-bold text-gray-900">Email Notification Sent</p>
+                        <p class="text-sm text-gray-600 mt-1">Alert dispatched to <span class="font-medium text-blue-700">g.dash@ucl.ac.uk</span> regarding Ticket #${shortId}.</p>
+                    </div>
+                    <button class="flex-shrink-0 text-gray-400 hover:text-gray-500" onclick="this.parentElement.remove()">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                `;
+                
+                document.getElementById('toast-container').appendChild(toast);
+                
+                // Auto remove after 6 seconds
+                setTimeout(() => {
+                    if(document.body.contains(toast)) {
+                        toast.classList.replace('toast-enter', 'toast-leave');
+                        setTimeout(() => toast.remove(), 400);
+                    }
+                }, 6000);
+                
+                console.log(`[SYSTEM LOG] Email sent to g.dash@ucl.ac.uk. Subject: New Ticket - ${ticketData.project || ticketData.queryType} from ${ticketData.name}`);
+            }, 800); // Slight delay to simulate network/processing time
+        }
+
+        // Make resolveTicket available globally
+        window.resolveTicket = async function(ticketId) {
+            if (!currentUser) return;
+            
+            try {
+                const ticketRef = doc(db, 'artifacts', appId, 'public', 'data', 'tickets', ticketId);
+                await updateDoc(ticketRef, {
+                    status: 'Closed',
+                    resolvedAt: Date.now(),
+                    resolvedBy: currentUser.uid
+                });
+                showToast("Ticket Resolved", "Ticket has been closed successfully.", "success");
+            } catch (error) {
+                console.error("Error resolving ticket:", error);
+                showToast("Error", "Could not resolve ticket.", "error");
+            }
+        };
+
+        // Utility: Escape HTML to prevent XSS
+        function escapeHtml(unsafe) {
+            if(!unsafe) return '';
+            return unsafe
+                 .toString()
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+
+        // Modal Controls
+        window.openModal = function() {
+            const backdrop = document.getElementById('modal-backdrop');
+            const modal = document.getElementById('ticket-modal');
+            
+            backdrop.classList.remove('hidden');
+            backdrop.classList.add('flex');
+            
+            // Trigger animation
+            requestAnimationFrame(() => {
+                modal.classList.remove('opacity-0', 'scale-95');
+                modal.classList.add('modal-enter');
+            });
+            
+            document.getElementById('requester-name').focus();
+        };
+
+        window.closeModal = function() {
+            const backdrop = document.getElementById('modal-backdrop');
+            const modal = document.getElementById('ticket-modal');
+            
+            modal.classList.remove('modal-enter');
+            modal.classList.add('modal-leave');
+            
+            setTimeout(() => {
+                backdrop.classList.remove('flex');
+                backdrop.classList.add('hidden');
+                modal.classList.remove('modal-leave');
+                modal.classList.add('opacity-0', 'scale-95');
+                document.getElementById('create-ticket-form').reset();
+            }, 200); // match animation duration
+        };
+
+        // Close modal on outside click
+        document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-backdrop') {
+                closeModal();
+            }
+        });
+
+        // Toast Notification System
+        function showToast(title, message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let icon, borderColor, iconColor, bgColor;
+            if (type === 'success') {
+                icon = 'fa-check-circle'; borderColor = 'border-emerald-500'; iconColor = 'text-emerald-600'; bgColor = 'bg-emerald-100';
+            } else if (type === 'error') {
+                icon = 'fa-circle-exclamation'; borderColor = 'border-red-500'; iconColor = 'text-red-600'; bgColor = 'bg-red-100';
+            } else {
+                icon = 'fa-info-circle'; borderColor = 'border-indigo-500'; iconColor = 'text-indigo-600'; bgColor = 'bg-indigo-100';
+            }
+
+            toast.className = `toast-enter pointer-events-auto w-80 bg-white border-l-4 ${borderColor} shadow-lg rounded p-4 flex items-start space-x-3`;
+            
+            toast.innerHTML = `
+                <div class="flex-shrink-0 ${bgColor} rounded-full p-1.5">
+                    <i class="fa-solid ${icon} ${iconColor}"></i>
+                </div>
+                <div class="flex-1 min-w-0 pt-0.5">
+                    <p class="text-sm font-bold text-gray-900">${escapeHtml(title)}</p>
+                    <p class="text-sm text-gray-500 mt-1">${escapeHtml(message)}</p>
+                </div>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                if(document.body.contains(toast)) {
+                    toast.classList.replace('toast-enter', 'toast-leave');
+                    setTimeout(() => toast.remove(), 400);
+                }
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
